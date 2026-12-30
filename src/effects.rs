@@ -572,7 +572,7 @@ impl State {
             }
             Effect::Clock => {
                 // The time as block digits, five keys tall, drawn on the keyboard's own key grid
-                // (Esc..F12 down to the Shift row): H H : M M in 12-hour form. The leading "1"
+                // (Esc..F12 down to the Shift row): hours then minutes, in 12-hour form. The leading "1"
                 // of 10, 11 and 12 is a single column on the far left.
                 const FONT: [[u8; 5]; 10] = [
                     [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -591,24 +591,42 @@ impl State {
                 let hour = if st.hour % 12 == 0 { 12 } else { st.hour % 12 } as usize;
                 let minute = st.minute as usize;
                 let (c0, c1) = if l.rainbow { ([0.0, 0.8, 1.0], [1.0, 0.45, 0.0]) } else { (rgb(l.c0), rgb(l.c1)) };
-                let digit = |d: usize, col: usize, row: usize| FONT[d][row] >> (2 - col) & 1 == 1;
-                let blink = st.ms < 500;
-                for (i, k) in KEYS.iter().enumerate() {
-                    let (row, col) = (k.slot / 15, k.slot % 15);
-                    out[i] = bg;
-                    if row > 4 {
-                        continue;
+                let tick = 1.0 - st.ms as f32 / 1000.0;
+                // Lit points as (row, x in key widths from the left edge, colour). Digits are
+                // three keys wide with a dark key between them; hours and minutes differ in colour.
+                let mut dots: Vec<(usize, f32, Rgb)> = Vec::new();
+                let mut put = |d: usize, x0: f32, c: Rgb| {
+                    for row in 0..5 {
+                        for col in 0..3 {
+                            if FONT[d][row] >> (2 - col) & 1 == 1 {
+                                dots.push((row, x0 + col as f32, c));
+                            }
+                        }
                     }
-                    let lit = match col {
-                        0 => (hour >= 10).then_some(c0),
-                        2..=4 => digit(hour % 10, col - 2, row).then_some(c0),
-                        5 => (blink && (row == 1 || row == 3)).then_some([1.0, 1.0, 1.0]),
-                        6..=8 => digit(minute / 10, col - 6, row).then_some(c1),
-                        10..=12 => digit(minute % 10, col - 10, row).then_some(c1),
-                        _ => None,
-                    };
-                    if let Some(c) = lit {
-                        out[i] = add(bg, c, 1.0);
+                };
+                put(hour % 10, 2.5, c0);
+                put(minute / 10, 6.5, c1);
+                put(minute % 10, 10.5, c1);
+                if hour >= 10 {
+                    dots.extend((0..5).map(|r| (r, 0.5, c0)));
+                }
+                out.iter_mut().for_each(|o| *o = bg);
+                // The space bar ticks the seconds.
+                if let Some(i) = KEYS.iter().position(|k| k.vk == 0x20) {
+                    out[i] = add(bg, [1.0, 1.0, 1.0], tick * tick * 0.5);
+                }
+                // Each point lights the one key of its row that sits closest to it, which keeps
+                // the digits upright on the staggered rows.
+                for (row, x, c) in dots {
+                    let best = (0..n)
+                        .filter(|&i| KEYS[i].row as usize == row)
+                        // The F row has gaps between its groups, so it is counted key by key.
+                        .map(|i| (i, (if row == 0 { (KEYS[i].slot % 15) as f32 + 0.5 } else { self.pos[i].0 } - x).abs()))
+                        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+                    if let Some((i, d)) = best {
+                        if d < 0.95 {
+                            out[i] = c;
+                        }
                     }
                 }
             }
