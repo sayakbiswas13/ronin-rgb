@@ -496,43 +496,62 @@ impl State {
                 };
                 let now_c = beat_col(self, beat);
                 let prev_c = beat_col(self, beat.wrapping_sub(1));
+                // Colour of a point on the spectrum: warm lows through to cool highs.
+                let tone = |p: f32| -> Rgb { if l.rainbow { hsv(0.02 + 0.72 * p, 1.0, 1.0) } else { lerp(rgb(l.c0), rgb(l.c1), p) } };
+                let on = if a.playing { 1.0 } else { 0.0 };
                 match l.effect {
-                    Effect::AudioBeat => {
-                        // Every key hits together on the beat in a new colour.
-                        let v = if a.playing { 0.30 + 0.70 * kick } else { 0.0 } * (0.55 + 0.45 * loud);
-                        for o in out.iter_mut() {
-                            *o = add(bg, now_c, v);
+                    Effect::AudioSpectrum => {
+                        // Visualiser: the whole spectrum left to right, sub-bass to air. Each
+                        // column pulses with its own range; quiet ranges light only the lower
+                        // rows, a hit fills the column and whitens the peak.
+                        for i in 0..n {
+                            let (x, y) = self.pos[i];
+                            let p = x / bw;
+                            let v = a.range(p);
+                            let height = 1.0 - y / bh;
+                            let lit = ((v * 1.35 - height * 0.55) * 2.6).clamp(0.0, 1.0) * v.powf(0.8);
+                            let c = add(bg, tone(p), lit * on);
+                            out[i] = lerp(c, [1.0, 1.0, 1.0], (v - 0.85).max(0.0) * on);
                         }
                     }
-                    Effect::AudioSpectrum => {
-                        // The KeyGlow visualiser: bass, low-mid, high-mid and treble from left
-                        // to right, each pulsing with its own part of the rhythm; peaks whiten.
-                        let party = [[0.0, 1.0, 0.416], [0.784, 1.0, 0.0], [1.0, 0.565, 0.0], [1.0, 0.0, 0.251]];
+                    Effect::AudioBeat => {
+                        // Every key kicks on the beat in a new colour, and each row adds its own
+                        // range on top: bass along the bottom rows up to treble on the top row.
                         for i in 0..n {
-                            let z = (self.pos[i].0 / bw * 4.0 - 0.5).clamp(0.0, 3.0);
-                            let (z0, f) = ((z as usize).min(2), (z - (z as usize).min(2) as f32).clamp(0.0, 1.0));
-                            // Blend only near the border between two ranges.
-                            let f = ((f - 0.5) * 3.0 + 0.5).clamp(0.0, 1.0);
-                            let v = a.rhythm[z0] * (1.0 - f) + a.rhythm[z0 + 1] * f;
-                            let col = if l.rainbow { lerp(party[z0], party[z0 + 1], f) } else { lerp(rgb(l.c0), rgb(l.c1), z / 3.0) };
-                            let lit = add(bg, col, v.powf(1.8));
-                            out[i] = lerp(lit, [1.0, 1.0, 1.0], (v - 0.85).max(0.0));
+                            let p = 1.0 - self.pos[i].1 / bh;
+                            let v = (0.12 + 0.43 * kick * (0.5 + 0.5 * loud) + 0.55 * a.range(p).powf(1.5)).min(1.0);
+                            let c = if l.rainbow { hsv(self.beat_hue + 0.16 * p, 1.0, 1.0) } else { lerp(now_c, prev_c, p * 0.5) };
+                            out[i] = add(bg, c, v * on);
                         }
                     }
                     Effect::AudioWave => {
-                        // Burst from the middle: the beat colour pushes outward as far as
-                        // the music is loud, over the previous beat's colour.
-                        let reach = (0.25 + 0.75 * loud) * (phase / 0.5).min(1.0) * (cx + 1.5);
+                        // Burst: bass in the middle, treble at the edges. Each ring pulses with
+                        // its range, and the beat pushes a bright front outward.
+                        let reach = cx + 0.5;
+                        let front = (phase / 0.6).min(1.0) * (reach + 2.0);
                         for i in 0..n {
-                            let d = ((self.pos[i].0 - cx).powi(2) + ((self.pos[i].1 - cy) * 2.0).powi(2)).sqrt();
-                            let w = ((reach - d) * 1.2 + 0.5).clamp(0.0, 1.0);
-                            let v = if a.playing { 0.35 + 0.65 * kick * w + 0.2 * a.bass } else { 0.0 };
-                            out[i] = add(bg, lerp(prev_c, now_c, w), v.min(1.0));
+                            let d = ((self.pos[i].0 - cx).powi(2) + ((self.pos[i].1 - cy) * 1.8).powi(2)).sqrt();
+                            let p = (d / reach).min(1.0);
+                            let wave = (-(d - front).powi(2) / 3.0).exp() * kick;
+                            let v = (0.08 + 0.72 * a.range(p).powf(1.4) + 0.5 * wave).min(1.0);
+                            let c = if l.rainbow { hsv(self.beat_hue + 0.3 * p, 1.0, 1.0) } else { lerp(now_c, prev_c, p) };
+                            out[i] = add(bg, c, v * on);
                         }
                     }
                     _ => {
-                        let glow = add(bg, now_c, if a.playing { 0.12 + 0.30 * kick * loud } else { 0.0 });
+                        // Bass drops: every beat throws a ring from the centre, the mids set the
+                        // glow underneath, and treble scatters short white sparkles.
+                        let mids = (a.rhythm[2] + a.rhythm[3] + a.rhythm[4]) / 3.0;
+                        let highs = (a.rhythm[6] + a.rhythm[7]) * 0.5;
+                        let glow = add(bg, now_c, (0.10 + 0.35 * mids) * on);
                         self.draw_ripples(l, dt, glow, &mut out);
+                        for i in 0..n {
+                            if self.rand() < highs * highs * dt * 5.0 * on {
+                                self.level[i] = 1.0;
+                            }
+                            self.level[i] = (self.level[i] - dt * 4.0).max(0.0);
+                            out[i] = lerp(out[i], [1.0, 1.0, 1.0], self.level[i] * 0.85);
+                        }
                     }
                 }
             }

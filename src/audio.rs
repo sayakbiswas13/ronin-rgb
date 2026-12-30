@@ -6,6 +6,8 @@ use std::sync::{Mutex, Once, OnceLock};
 use std::time::Instant;
 
 pub const BANDS: usize = 16;
+/// Rhythm ranges: sub-bass, bass, low-mid, mid, upper-mid, presence, treble, air.
+pub const RANGES: usize = 8;
 const N: usize = 1024;
 const HOP: usize = 512;
 
@@ -13,9 +15,9 @@ const HOP: usize = 512;
 pub struct Snapshot {
     /// Per-band level, 0..1 (auto-gained), low to high frequency.
     pub bands: [f32; BANDS],
-    /// Rhythm bars: bass, low-mid, high-mid, treble. Each sits low at its own average
+    /// Rhythm level of eight ranges from sub-bass to air. Each sits low at its own average
     /// loudness, jumps to the top on a hit in that range and falls back before the next beat.
-    pub rhythm: [f32; 4],
+    pub rhythm: [f32; RANGES],
     /// Overall loudness 0..1.
     pub level: f32,
     /// Bass energy 0..1.
@@ -40,6 +42,13 @@ impl Snapshot {
     /// Beat number and position inside the beat (0..1), `ahead` seconds from now. Follows
     /// the locked tempo when there is one - so lights can be sent early and land on the
     /// beat - and falls back to the raw hits otherwise.
+    /// Rhythm level at a point on the spectrum: 0 = deepest bass, 1 = highest treble.
+    pub fn range(&self, p: f32) -> f32 {
+        let x = p.clamp(0.0, 1.0) * (RANGES - 1) as f32;
+        let i = (x as usize).min(RANGES - 2);
+        self.rhythm[i] + (self.rhythm[i + 1] - self.rhythm[i]) * (x - i as f32)
+    }
+
     pub fn beat(&self, ahead: f32) -> (u64, f32) {
         if self.period > 0.0 {
             let x = (self.since_beat + ahead) / self.period;
@@ -62,7 +71,7 @@ static START: Once = Once::new();
 fn shared() -> &'static Mutex<Shared> {
     SHARED.get_or_init(|| {
         Mutex::new(Shared {
-            snap: Snapshot { bands: [0.0; BANDS], rhythm: [0.0; 4], level: 0.0, bass: 0.0, beats: 0, since_hit: 9.0, bpm: 0.0, period: 0.0, grid: 0, since_beat: 0.0, playing: false },
+            snap: Snapshot { bands: [0.0; BANDS], rhythm: [0.0; RANGES], level: 0.0, bass: 0.0, beats: 0, since_hit: 9.0, bpm: 0.0, period: 0.0, grid: 0, since_beat: 0.0, playing: false },
             updated: Instant::now(),
             error: None,
         })
@@ -86,7 +95,7 @@ pub fn snapshot() -> Snapshot {
     // Loopback delivers no data during silence, so stale data means "nothing playing".
     if s.updated.elapsed().as_millis() > 250 {
         snap.bands = [0.0; BANDS];
-        snap.rhythm = [0.0; 4];
+        snap.rhythm = [0.0; RANGES];
         snap.level = 0.0;
         snap.bass = 0.0;
         snap.playing = false;
@@ -127,10 +136,10 @@ struct Analyzer {
     grid: u64,
     candidate: (usize, u32),
     quiet: u32,
-    r_db: [f32; 4],
-    r_mean: [f32; 4],
-    r_peak: [f32; 4],
-    r_out: [f32; 4],
+    r_db: [f32; RANGES],
+    r_mean: [f32; RANGES],
+    r_peak: [f32; RANGES],
+    r_out: [f32; RANGES],
 }
 
 const ENV: usize = 560;
@@ -161,10 +170,10 @@ impl Analyzer {
             grid: 0,
             candidate: (0, 0),
             quiet: 0,
-            r_db: [-120.0; 4],
-            r_mean: [-200.0; 4],
-            r_peak: [-120.0; 4],
-            r_out: [0.0; 4],
+            r_db: [-120.0; RANGES],
+            r_mean: [-200.0; RANGES],
+            r_peak: [-120.0; RANGES],
+            r_out: [0.0; RANGES],
         }
     }
 
@@ -241,7 +250,16 @@ impl Analyzer {
 
         // Rhythm bars (same recipe as the KeyGlow visualiser): each range is compared with its
         // own average of the last second, rises at once and falls over a third of a beat.
-        let ranges = [(30.0, 140.0), (250.0, 560.0), (1000.0, 2300.0), (4500.0, 16000.0)];
+        let ranges = [
+            (30.0, 70.0),
+            (70.0, 150.0),
+            (150.0, 320.0),
+            (320.0, 700.0),
+            (700.0, 1500.0),
+            (1500.0, 3200.0),
+            (3200.0, 6500.0),
+            (6500.0, 16000.0),
+        ];
         let fall_tau = if self.period > 0.0 { (self.period as f32 * 0.33).clamp(0.07, 0.32) } else { 0.15 };
         let rise = 1.0 - (-(hop_s as f32) / 0.008).exp();
         let fall = 1.0 - (-(hop_s as f32) / fall_tau).exp();
