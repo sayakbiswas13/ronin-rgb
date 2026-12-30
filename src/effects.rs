@@ -571,20 +571,20 @@ impl State {
                 }
             }
             Effect::Clock => {
-                // The time as block digits, five keys tall, drawn on the keyboard's own key grid
-                // (Esc..F12 down to the Shift row): hours then minutes, in 12-hour form. The leading "1"
-                // of 10, 11 and 12 is a single column on the far left.
-                const FONT: [[u8; 5]; 10] = [
-                    [0b111, 0b101, 0b101, 0b101, 0b111],
-                    [0b010, 0b110, 0b010, 0b010, 0b111],
-                    [0b111, 0b001, 0b111, 0b100, 0b111],
-                    [0b111, 0b001, 0b111, 0b001, 0b111],
-                    [0b101, 0b101, 0b111, 0b001, 0b001],
-                    [0b111, 0b100, 0b111, 0b001, 0b111],
-                    [0b111, 0b100, 0b111, 0b101, 0b111],
-                    [0b111, 0b001, 0b001, 0b001, 0b001],
-                    [0b111, 0b101, 0b111, 0b101, 0b111],
-                    [0b111, 0b101, 0b111, 0b001, 0b111],
+                // The time as block digits, four keys tall, on the four main rows (number row down
+                // to the Shift row): hours then minutes, in 12-hour form. The leading "1" of 10,
+                // 11 and 12 is a single column on the far left.
+                const FONT: [[u8; 4]; 10] = [
+                    [0b111, 0b101, 0b101, 0b111],
+                    [0b010, 0b110, 0b010, 0b111],
+                    [0b111, 0b011, 0b110, 0b111],
+                    [0b111, 0b011, 0b001, 0b111],
+                    [0b101, 0b101, 0b111, 0b001],
+                    [0b111, 0b110, 0b011, 0b111],
+                    [0b100, 0b111, 0b101, 0b111],
+                    [0b111, 0b001, 0b010, 0b010],
+                    [0b111, 0b111, 0b101, 0b111],
+                    [0b111, 0b101, 0b111, 0b001],
                 ];
                 let mut st = SystemTime::default();
                 unsafe { GetLocalTime(&mut st) };
@@ -596,10 +596,10 @@ impl State {
                 // three keys wide with a dark key between them; hours and minutes differ in colour.
                 let mut dots: Vec<(usize, f32, Rgb)> = Vec::new();
                 let mut put = |d: usize, x0: f32, c: Rgb| {
-                    for row in 0..5 {
+                    for row in 0..4 {
                         for col in 0..3 {
                             if FONT[d][row] >> (2 - col) & 1 == 1 {
-                                dots.push((row, x0 + col as f32, c));
+                                dots.push((row + 1, x0 + col as f32, c));
                             }
                         }
                     }
@@ -610,7 +610,7 @@ impl State {
                 // colour - otherwise the two minute digits melt into one block.
                 put(minute % 10, 10.5, if l.rainbow { [1.0, 0.0, 0.75] } else { c0 });
                 if hour >= 10 {
-                    dots.extend((0..5).map(|r| (r, 0.5, c0)));
+                    dots.extend((1..5).map(|r| (r, 0.5, c0)));
                 }
                 out.iter_mut().for_each(|o| *o = bg);
                 // The space bar ticks the seconds.
@@ -622,8 +622,7 @@ impl State {
                 for (row, x, c) in dots {
                     let best = (0..n)
                         .filter(|&i| KEYS[i].row as usize == row)
-                        // The F row has gaps between its groups, so it is counted key by key.
-                        .map(|i| (i, (if row == 0 { (KEYS[i].slot % 15) as f32 + 0.5 } else { self.pos[i].0 } - x).abs()))
+                        .map(|i| (i, (self.pos[i].0 - x).abs()))
                         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
                     if let Some((i, d)) = best {
                         if d < 0.95 {
