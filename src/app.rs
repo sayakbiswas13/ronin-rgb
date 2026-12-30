@@ -753,7 +753,17 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.minimize_on_start {
             self.minimize_on_start = false;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            // Started with Windows: go straight to the tray.
+            crate::osd::hide_main();
+        }
+        // Minimising goes to the tray as well, leaving no taskbar button.
+        if ctx.input(|i| i.viewport().minimized) == Some(true) {
+            crate::osd::hide_main();
+        }
+        // The close button sends the app to the tray; Quit lives in the tray menu.
+        if ctx.input(|i| i.viewport().close_requested()) && !crate::osd::QUITTING.load(Ordering::Relaxed) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::osd::hide_main();
         }
         ctx.request_repaint_after(Duration::from_millis(33));
 

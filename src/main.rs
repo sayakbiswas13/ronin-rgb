@@ -14,6 +14,23 @@ use eframe::egui;
 
 fn main() -> eframe::Result {
     let minimized = std::env::args().any(|a| a == "--minimized");
+    // Only one copy may run: a second launch just brings the first one's window back.
+    unsafe {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+        use windows_sys::Win32::System::Threading::CreateMutexW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let name: Vec<u16> = "RoninRgbSingleInstance\0".encode_utf16().collect();
+        CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let title: Vec<u16> = "Ronin RGB\0".encode_utf16().collect();
+            let h = FindWindowW(std::ptr::null(), title.as_ptr());
+            if !h.is_null() {
+                ShowWindow(h, if IsIconic(h) != 0 { SW_RESTORE } else { SW_SHOW });
+                SetForegroundWindow(h);
+            }
+            return Ok(());
+        }
+    }
     let shared = engine::Shared::new(config::Config::load());
     let s = shared.clone();
     std::thread::Builder::new().name("engine".into()).spawn(move || engine::run(s)).unwrap();

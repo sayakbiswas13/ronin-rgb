@@ -15,6 +15,7 @@ pub fn apply(cc: &eframe::CreationContext<'_>) {
     let Ok(handle) = cc.window_handle() else { return };
     let RawWindowHandle::Win32(h) = handle.as_raw() else { return };
     let hwnd = h.hwnd.get();
+    crate::osd::MAIN_HWND.store(hwnd, std::sync::atomic::Ordering::Relaxed);
     unsafe {
         let on: i32 = 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &on as *const _ as _, 4);

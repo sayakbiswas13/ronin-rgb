@@ -17,6 +17,8 @@ keyboard over its 2.4G dongle or USB-C cable. It is an unofficial project and is
   beat: Music visualiser, Beat pulse, Beat burst and Bass drops.
 - **Mouse follow** – a band of light follows the cursor; clicks flash white.
 - **Paint** – colour keys one by one and save the layout into the keyboard's memory.
+- **Lives in the system tray** – closing or minimising the window hides it there and the lights
+  keep running; right-click the tray icon to quit.
 - **Profiles**, global `Ctrl + Alt` shortcuts, start with Windows, and a keep-awake option that
   stops the keyboard from sleeping while the app runs.
 
