@@ -145,6 +145,8 @@ pub fn run(shared: Arc<Shared>) {
     let mut rot = 0usize;
     let mut age: Vec<u32> = Vec::new();
     let mut ease: Vec<[f32; 3]> = Vec::new();
+    let mut raw_prev: Vec<[u8; 3]> = Vec::new();
+    let mut pace = 1.0f32;
     let mut fails = 0u32;
     // Last time the keyboard answered anything; brief radio hiccups must not count as a disconnect.
     let mut last_ok = Instant::now();
@@ -187,10 +189,6 @@ pub fn run(shared: Arc<Shared>) {
         clock += dt;
         let deadline = frame_start + Duration::from_secs_f32(1.0 / fps as f32);
 
-        let mut cols = if light.software { fx.render(&light, dt) } else { hw_preview(&light.hw, &light.paint, clock) };
-        if !enabled {
-            cols.iter_mut().for_each(|c| *c = [0, 0, 0]);
-        }
         // Effects that answer to something (music, typing, the mouse) go out as they are.
         // Ambient animations are eased first: each key is only repainted a few times a
         // second over the radio, and easing turns what would be flicker into a glide.
@@ -200,10 +198,39 @@ pub fn run(shared: Arc<Shared>) {
                 Effect::AudioSpectrum | Effect::AudioBeat | Effect::AudioWave | Effect::AudioRipples
                     | Effect::ReactiveRipple | Effect::ReactiveFade | Effect::MouseFollow | Effect::Paint
             );
+        // The radio repaints the whole board only a few times a second. An ambient animation
+        // that moves further than that can show looks jumpy, so it is paced: time runs slower
+        // for it until one repaint is a small step. Preview and keyboard stay identical.
+        let mut cols = if light.software {
+            fx.render(&light, if snappy { dt } else { dt * pace })
+        } else {
+            hw_preview(&light.hw, &light.paint, clock)
+        };
+        if snappy || raw_prev.len() != cols.len() {
+            pace = 1.0;
+        } else if dt > 0.0 {
+            let mut d: Vec<u8> = cols
+                .iter()
+                .zip(&raw_prev)
+                .map(|(c, p)| (0..3).map(|j| c[j].abs_diff(p[j])).max().unwrap_or(0))
+                .collect();
+            d.sort_unstable();
+            let step = d[d.len() * 4 / 5] as f32;
+            if step > 0.0 {
+                let repaint = n_chunks as f32 / 55.0;
+                let per_repaint_at_full = step / dt / pace * repaint;
+                let want = (24.0 / per_repaint_at_full).clamp(0.1, 1.0);
+                pace += (want - pace) * (dt * 2.0).min(1.0);
+            }
+        }
+        raw_prev.clone_from(&cols);
+        if !enabled {
+            cols.iter_mut().for_each(|c| *c = [0, 0, 0]);
+        }
         if ease.len() != cols.len() || snappy {
             ease = cols.iter().map(|c| [c[0] as f32, c[1] as f32, c[2] as f32]).collect();
         } else {
-            let k = 1.0 - (-dt / 0.14).exp();
+            let k = 1.0 - (-dt / 0.2).exp();
             for (e, c) in ease.iter_mut().zip(cols.iter_mut()) {
                 for j in 0..3 {
                     e[j] += (c[j] as f32 - e[j]) * k;

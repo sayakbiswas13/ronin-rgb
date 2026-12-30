@@ -25,7 +25,8 @@ keyboard over its 2.4G dongle. It is an unofficial project and is not affiliated
 Download `RoninRGB.exe` from the [latest release](../../releases/latest) and run it. There is no
 installer. Settings are stored in `%APPDATA%\RoninRGB\settings.json`.
 
-Windows may show a SmartScreen warning because the exe is not code-signed.
+The exe is signed with a self-signed certificate, which Windows does not trust by default, so
+SmartScreen may still show a warning (choose *More info* then *Run anyway*).
 
 ## Good to know
 

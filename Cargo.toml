@@ -1,6 +1,6 @@
 [package]
 name = "ronin-rgb"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "Lighting control for the EvoFox Ronin Wireless keyboard"
 license = "MIT"
