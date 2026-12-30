@@ -147,6 +147,8 @@ pub fn run(shared: Arc<Shared>) {
     let mut ease: Vec<[f32; 3]> = Vec::new();
     let mut raw_prev: Vec<[u8; 3]> = Vec::new();
     let mut pace = 1.0f32;
+    // Packets a second the current connection carries.
+    let mut link_pps = 55.0f32;
     let mut fails = 0u32;
     // Last time the keyboard answered anything; brief radio hiccups must not count as a disconnect.
     let mut last_ok = Instant::now();
@@ -217,8 +219,9 @@ pub fn run(shared: Arc<Shared>) {
             d.sort_unstable();
             let step = d[d.len() * 4 / 5] as f32;
             if step > 0.0 {
-                let repaint = n_chunks as f32 / 55.0;
-                let per_repaint_at_full = step / dt / pace * repaint;
+                let repaint = n_chunks as f32 / link_pps;
+                // Judged at normal speed, so the speed slider still speeds up and slows down.
+                let per_repaint_at_full = step / dt / pace / light.speed.max(0.05) * repaint;
                 let want = (24.0 / per_repaint_at_full).clamp(0.1, 1.0);
                 pace += (want - pace) * (dt * 2.0).min(1.0);
             }
@@ -230,7 +233,8 @@ pub fn run(shared: Arc<Shared>) {
         if ease.len() != cols.len() || snappy {
             ease = cols.iter().map(|c| [c[0] as f32, c[1] as f32, c[2] as f32]).collect();
         } else {
-            let k = 1.0 - (-dt / 0.2).exp();
+            // Ease over about one repaint: long on the radio, next to nothing on a cable.
+            let k = 1.0 - (-dt / (n_chunks as f32 / link_pps).clamp(0.01, 0.2)).exp();
             for (e, c) in ease.iter_mut().zip(cols.iter_mut()) {
                 for j in 0..3 {
                     e[j] += (c[j] as f32 - e[j]) * k;
@@ -271,6 +275,7 @@ pub fn run(shared: Arc<Shared>) {
 
         let mut unplugged = false;
         if let Some(k) = &kb {
+            link_pps = if k.wired { 480.0 } else { 55.0 };
             if asleep {
                 // The keyboard dozed off (it does after two minutes without a key press). Keep
                 // knocking with a cheap request so the lights resume the moment it wakes.

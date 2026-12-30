@@ -6,6 +6,8 @@ use hidapi::{HidApi, HidDevice};
 use std::time::Duration;
 
 pub const VID: u16 = 0x320F;
+/// The 2.4G receiver; any other product id is the keyboard itself on a cable.
+pub const DONGLE_PID: u16 = 0x5088;
 pub const USAGE_PAGE: u16 = 0xFF1C;
 const REPORT_ID: u8 = 4;
 const PKT: usize = 64;
@@ -44,6 +46,8 @@ pub struct Keyboard {
     pub product: String,
     /// Number of LED slots in the firmware matrix.
     pub map_size: usize,
+    /// True on the USB cable, which carries about nine times what the 2.4G dongle does.
+    pub wired: bool,
 }
 
 impl Keyboard {
@@ -58,6 +62,7 @@ impl Keyboard {
             dev,
             product: info.product_string().unwrap_or("EVision keyboard").to_string(),
             map_size: 128,
+            wired: info.product_id() != DONGLE_PID,
         };
         kb.drain();
         let caps = kb.query(CMD_READ_CAPS, 0, &[], 7, 2, 200)

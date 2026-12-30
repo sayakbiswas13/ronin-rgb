@@ -5,7 +5,7 @@
 ![Ronin RGB window](assets/screenshot.png)
 
 Ronin RGB is a small Windows app that controls the lighting of the EvoFox Ronin Wireless
-keyboard over its 2.4G dongle. It is an unofficial project and is not affiliated with EvoFox.
+keyboard over its 2.4G dongle or USB-C cable. It is an unofficial project and is not affiliated with EvoFox.
 
 ## What it does
 
@@ -30,9 +30,11 @@ SmartScreen may still show a warning (choose *More info* then *Run anyway*).
 
 ## Good to know
 
-- Tested with the 2.4G dongle (USB ID `320F:5088`) on Windows 11.
+- Works over the 2.4G dongle (USB ID `320F:5088`) and the USB-C cable (`320F:5055`) on Windows 11.
 - The wireless link carries about 55 lighting packets a second, so live effects repaint the whole
-  board roughly 4–5 times a second. Built-in effects run inside the keyboard and are fully smooth.
+  board roughly 4–5 times a second; ambient effects are slowed to stay smooth at that rate. Over the
+  USB-C cable the link is about nine times faster and live effects run at around 40 repaints a second.
+  Built-in effects run inside the keyboard and are always fully smooth.
 - Live effects need the app running; when it closes the keyboard returns to its stored effect.
 - The keyboard only reports its own `Fn` shortcuts after the keys are released.
 - Close the official EvoFox software while using this app; both talk to the same device.
