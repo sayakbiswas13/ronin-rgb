@@ -533,7 +533,7 @@ impl App {
                 }
                 return;
             }
-            if !matches!(l.effect, Effect::Clock | Effect::CpuMeter) {
+            if !matches!(l.effect, Effect::CpuMeter) {
                 let v = format!("{:.1}x", l.speed);
                 slider_block(ui, "Speed", v, egui::Slider::new(&mut l.speed, 0.1..=3.0));
                 let v = format!("{:.1}x", l.scale);

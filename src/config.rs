@@ -32,6 +32,7 @@ pub enum Effect {
     AudioWave,
     AudioRipples,
     CpuMeter,
+    /// Retired effect, kept only so settings files that name it still load.
     Clock,
     Fireworks,
     Bounce,
@@ -82,7 +83,6 @@ pub const EFFECTS: &[EffectInfo] = &[
     e(Effect::Comet, "Comet", "A comet snaking through every row", true, "Playful"),
     e(Effect::Confetti, "Confetti", "Fast random pops in random colours", false, "Playful"),
     e(Effect::CpuMeter, "CPU meter", "A bar that fills and turns red as your CPU works harder", false, "Useful"),
-    e(Effect::Clock, "Clock", "The time drawn across the keys as digits", true, "Useful"),
     e(Effect::Paint, "Per-key paint", "Paint every key yourself", false, "Useful"),
 ];
 
@@ -216,6 +216,11 @@ impl Config {
         c.cur.paint.resize(KEYS.len(), [0, 0, 0]);
         for p in c.profiles.values_mut() {
             p.paint.resize(KEYS.len(), [0, 0, 0]);
+        }
+        for l in std::iter::once(&mut c.cur).chain(c.profiles.values_mut()) {
+            if l.effect == Effect::Clock {
+                l.effect = Effect::RainbowWave;
+            }
         }
         c.fps = c.fps.clamp(5, 120);
         c

@@ -198,7 +198,7 @@ pub fn run(shared: Arc<Shared>) {
             || matches!(
                 light.effect,
                 Effect::AudioSpectrum | Effect::AudioBeat | Effect::AudioWave | Effect::AudioRipples
-                    | Effect::ReactiveRipple | Effect::ReactiveFade | Effect::MouseFollow | Effect::Paint | Effect::Clock
+                    | Effect::ReactiveRipple | Effect::ReactiveFade | Effect::MouseFollow | Effect::Paint
             );
         // The radio repaints the whole board only a few times a second. An ambient animation
         // that moves further than that can show looks jumpy, so it is paced: time runs slower

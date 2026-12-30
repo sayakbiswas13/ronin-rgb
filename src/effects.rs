@@ -12,19 +12,6 @@ struct Point {
     y: i32,
 }
 
-#[repr(C)]
-#[derive(Default)]
-struct SystemTime {
-    year: u16,
-    month: u16,
-    dow: u16,
-    day: u16,
-    hour: u16,
-    minute: u16,
-    second: u16,
-    ms: u16,
-}
-
 #[link(name = "user32")]
 unsafe extern "system" {
     fn GetAsyncKeyState(vkey: i32) -> i16;
@@ -35,7 +22,6 @@ unsafe extern "system" {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetSystemTimes(idle: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
-    fn GetLocalTime(t: *mut SystemTime);
 }
 
 /// Cursor position across all monitors, normalised to 0..1.
@@ -570,67 +556,8 @@ impl State {
                     out[i] = add([0.02, 0.02, 0.05], c, fill * shimmer);
                 }
             }
-            Effect::Clock => {
-                // The time as block digits, four keys tall, on the four main rows (number row down
-                // to the Shift row): hours then minutes, in 12-hour form. The leading "1" of 10,
-                // 11 and 12 is a single column on the far left.
-                const FONT: [[u8; 4]; 10] = [
-                    [0b111, 0b101, 0b101, 0b111],
-                    [0b010, 0b110, 0b010, 0b111],
-                    [0b111, 0b011, 0b110, 0b111],
-                    [0b111, 0b011, 0b001, 0b111],
-                    [0b101, 0b101, 0b111, 0b001],
-                    [0b111, 0b110, 0b011, 0b111],
-                    [0b100, 0b111, 0b101, 0b111],
-                    [0b111, 0b001, 0b010, 0b010],
-                    [0b111, 0b111, 0b101, 0b111],
-                    [0b111, 0b101, 0b111, 0b001],
-                ];
-                let mut st = SystemTime::default();
-                unsafe { GetLocalTime(&mut st) };
-                let hour = if st.hour % 12 == 0 { 12 } else { st.hour % 12 } as usize;
-                let minute = st.minute as usize;
-                let (c0, c1) = if l.rainbow { ([0.0, 0.8, 1.0], [1.0, 0.45, 0.0]) } else { (rgb(l.c0), rgb(l.c1)) };
-                let tick = 1.0 - st.ms as f32 / 1000.0;
-                // Lit points as (row, x in key widths from the left edge, colour). Digits are
-                // three keys wide with a dark key between them; hours and minutes differ in colour.
-                let mut dots: Vec<(usize, f32, Rgb)> = Vec::new();
-                let mut put = |d: usize, x0: f32, c: Rgb| {
-                    for row in 0..4 {
-                        for col in 0..3 {
-                            if FONT[d][row] >> (2 - col) & 1 == 1 {
-                                dots.push((row + 1, x0 + col as f32, c));
-                            }
-                        }
-                    }
-                };
-                put(hour % 10, 2.5, c0);
-                put(minute / 10, 6.5, c1);
-                // Light spills under neighbouring keycaps, so digits side by side never share a
-                // colour - otherwise the two minute digits melt into one block.
-                put(minute % 10, 10.5, if l.rainbow { [1.0, 0.0, 0.75] } else { c0 });
-                if hour >= 10 {
-                    dots.extend((1..5).map(|r| (r, 0.5, c0)));
-                }
-                out.iter_mut().for_each(|o| *o = bg);
-                // The space bar ticks the seconds.
-                if let Some(i) = KEYS.iter().position(|k| k.vk == 0x20) {
-                    out[i] = add(bg, [1.0, 1.0, 1.0], tick * tick * 0.5);
-                }
-                // Each point lights the one key of its row that sits closest to it, which keeps
-                // the digits upright on the staggered rows.
-                for (row, x, c) in dots {
-                    let best = (0..n)
-                        .filter(|&i| KEYS[i].row as usize == row)
-                        .map(|i| (i, (self.pos[i].0 - x).abs()))
-                        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-                    if let Some((i, d)) = best {
-                        if d < 0.95 {
-                            out[i] = c;
-                        }
-                    }
-                }
-            }
+            // Retired; old settings that still name it are moved on at load.
+            Effect::Clock => out.iter_mut().for_each(|o| *o = bg),
             Effect::Fireworks => {
                 if self.rand() < dts * 1.3 {
                     let (x, target, hue) = (1.0 + self.rand() * (bw - 2.0), 0.5 + self.rand() * (bh * 0.5), self.rand());

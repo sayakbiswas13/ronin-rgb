@@ -12,7 +12,7 @@ keyboard over its 2.4G dongle or USB-C cable. It is an unofficial project and is
 - **Built-in effects** – picks any of the keyboard's 18 stored effects, with brightness, speed,
   direction and colour. These live in the keyboard's memory and keep running with the app closed.
 - **Live effects** – about 30 extra effects streamed from the app: ambient (aurora, plasma, fire,
-  ocean…), typing-reactive, playful (fireworks, life, bounce) and useful (CPU meter, clock).
+  ocean…), typing-reactive, playful (fireworks, life, bounce) and useful (CPU meter, per-key paint).
 - **Music** – listens to whatever the PC is playing, tracks the tempo and lights the keys on the
   beat: Music visualiser, Beat pulse, Beat burst and Bass drops.
 - **Mouse follow** – a band of light follows the cursor; clicks flash white.
