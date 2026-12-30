@@ -606,7 +606,9 @@ impl State {
                 };
                 put(hour % 10, 2.5, c0);
                 put(minute / 10, 6.5, c1);
-                put(minute % 10, 10.5, c1);
+                // Light spills under neighbouring keycaps, so digits side by side never share a
+                // colour - otherwise the two minute digits melt into one block.
+                put(minute % 10, 10.5, if l.rainbow { [1.0, 0.0, 0.75] } else { c0 });
                 if hour >= 10 {
                     dots.extend((0..5).map(|r| (r, 0.5, c0)));
                 }
