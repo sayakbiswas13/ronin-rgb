@@ -1,0 +1,51 @@
+<p align="center"><img src="assets/logo-512.png" width="120" alt="Ronin RGB logo"></p>
+<h1 align="center">Ronin RGB</h1>
+<p align="center">Lighting control for the EvoFox Ronin Wireless keyboard, written in Rust.</p>
+
+![Ronin RGB window](assets/screenshot.png)
+
+Ronin RGB is a small Windows app that controls the lighting of the EvoFox Ronin Wireless
+keyboard over its 2.4G dongle. It is an unofficial project and is not affiliated with EvoFox.
+
+## What it does
+
+- **Built-in effects** – picks any of the keyboard's 18 stored effects, with brightness, speed,
+  direction and colour. These live in the keyboard's memory and keep running with the app closed.
+- **Live effects** – about 30 extra effects streamed from the app: ambient (aurora, plasma, fire,
+  ocean…), typing-reactive, playful (fireworks, life, bounce) and useful (CPU meter, clock).
+- **Music** – listens to whatever the PC is playing, tracks the tempo and lights the keys on the
+  beat: Music visualiser, Beat pulse, Beat burst and Bass drops.
+- **Mouse follow** – a band of light follows the cursor; clicks flash white.
+- **Paint** – colour keys one by one and save the layout into the keyboard's memory.
+- **Profiles**, global `Ctrl + Alt` shortcuts, start with Windows, and a keep-awake option that
+  stops the keyboard from sleeping while the app runs.
+
+## Install
+
+Download `RoninRGB.exe` from the [latest release](../../releases/latest) and run it. There is no
+installer. Settings are stored in `%APPDATA%\RoninRGB\settings.json`.
+
+Windows may show a SmartScreen warning because the exe is not code-signed.
+
+## Good to know
+
+- Tested with the 2.4G dongle (USB ID `320F:5088`) on Windows 11.
+- The wireless link carries about 55 lighting packets a second, so live effects repaint the whole
+  board roughly 4–5 times a second. Built-in effects run inside the keyboard and are fully smooth.
+- Live effects need the app running; when it closes the keyboard returns to its stored effect.
+- The keyboard only reports its own `Fn` shortcuts after the keys are released.
+- Close the official EvoFox software while using this app; both talk to the same device.
+
+## Build from source
+
+Requires Rust 1.85 or newer and the MSVC toolchain.
+
+```
+cargo build --release
+```
+
+The exe is written to `target\release\ronin-rgb.exe`.
+
+## License
+
+MIT
