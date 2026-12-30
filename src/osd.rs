@@ -102,6 +102,28 @@ pub fn hide_main() {
     unsafe { ShowWindow(MAIN_HWND.load(Ordering::Relaxed) as HWND, SW_HIDE) };
 }
 
+/// Moves the main window far off-screen and returns where it was. Used for a start at
+/// login: the window toolkit insists on showing a new window after its first frame, so it
+/// is shown where nobody sees it and then hidden properly.
+pub fn park_main() -> (i32, i32) {
+    let h = MAIN_HWND.load(Ordering::Relaxed) as HWND;
+    unsafe {
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(h, &mut r);
+        SetWindowPos(h, null_mut(), -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        (r.left, r.top)
+    }
+}
+
+/// Hides the parked window and puts it back where it belongs, ready to be opened.
+pub fn unpark_main(at: (i32, i32)) {
+    let h = MAIN_HWND.load(Ordering::Relaxed) as HWND;
+    unsafe {
+        ShowWindow(h, SW_HIDE);
+        SetWindowPos(h, null_mut(), at.0, at.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
 pub fn show_main() {
     let h = MAIN_HWND.load(Ordering::Relaxed) as HWND;
     unsafe {

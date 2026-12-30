@@ -186,13 +186,15 @@ pub struct App {
     save_dirty: Option<Instant>,
     autostart: bool,
     note: Option<(String, Instant)>,
-    minimize_on_start: bool,
     logo: egui::TextureHandle,
+    /// Started at login: where the window belongs, and frames drawn while parked off-screen.
+    parked: Option<((i32, i32), u32)>,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shared: Arc<Shared>, minimized: bool) -> App {
         crate::backdrop::apply(cc);
+        let parked = minimized.then(|| (crate::osd::park_main(), 0u32));
         let mut v = egui::Visuals::dark();
         v.panel_fill = BG;
         v.window_fill = SURFACE;
@@ -242,12 +244,12 @@ impl App {
             save_dirty: None,
             autostart: reg(&["query", RUN_KEY, "/v", "RoninRGB"]),
             note: None,
-            minimize_on_start: minimized,
             logo: {
                 let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/logo.png")).expect("logo");
                 let img = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
                 cc.egui_ctx.load_texture("logo", img, egui::TextureOptions::LINEAR)
             },
+            parked,
         }
     }
 
@@ -751,10 +753,12 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if self.minimize_on_start {
-            self.minimize_on_start = false;
-            // Started with Windows: go straight to the tray.
-            crate::osd::hide_main();
+        if let Some((at, frames)) = self.parked.as_mut() {
+            *frames += 1;
+            if *frames > 3 {
+                crate::osd::unpark_main(*at);
+                self.parked = None;
+            }
         }
         // Minimising goes to the tray as well, leaving no taskbar button.
         if ctx.input(|i| i.viewport().minimized) == Some(true) {
