@@ -571,24 +571,44 @@ impl State {
                 }
             }
             Effect::Clock => {
+                // The time as block digits, five keys tall, drawn on the keyboard's own key grid
+                // (Esc..F12 down to the Shift row): H H : M M in 12-hour form. The leading "1"
+                // of 10, 11 and 12 is a single column on the far left.
+                const FONT: [[u8; 5]; 10] = [
+                    [0b111, 0b101, 0b101, 0b101, 0b111],
+                    [0b010, 0b110, 0b010, 0b010, 0b111],
+                    [0b111, 0b001, 0b111, 0b100, 0b111],
+                    [0b111, 0b001, 0b111, 0b001, 0b111],
+                    [0b101, 0b101, 0b111, 0b001, 0b001],
+                    [0b111, 0b100, 0b111, 0b001, 0b111],
+                    [0b111, 0b100, 0b111, 0b101, 0b111],
+                    [0b111, 0b001, 0b001, 0b001, 0b001],
+                    [0b111, 0b101, 0b111, 0b101, 0b111],
+                    [0b111, 0b101, 0b111, 0b001, 0b111],
+                ];
                 let mut st = SystemTime::default();
                 unsafe { GetLocalTime(&mut st) };
                 let hour = if st.hour % 12 == 0 { 12 } else { st.hour % 12 } as usize;
-                let five = st.minute as usize / 5;
-                let within = (st.minute % 5) as f32 / 5.0;
-                let tick = 1.0 - st.ms as f32 / 1000.0;
-                const HOURS: [&str; 12] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+                let minute = st.minute as usize;
                 let (c0, c1) = if l.rainbow { ([0.0, 0.8, 1.0], [1.0, 0.45, 0.0]) } else { (rgb(l.c0), rgb(l.c1)) };
+                let digit = |d: usize, col: usize, row: usize| FONT[d][row] >> (2 - col) & 1 == 1;
+                let blink = st.ms < 500;
                 for (i, k) in KEYS.iter().enumerate() {
+                    let (row, col) = (k.slot / 15, k.slot % 15);
                     out[i] = bg;
-                    if let Some(h) = HOURS.iter().position(|&x| x == k.label && k.row == 1) {
-                        out[i] = add(bg, c0, if h + 1 == hour { 1.0 } else if h < hour { 0.12 } else { 0.0 });
-                    } else if k.row == 0 && k.label.starts_with('F') {
-                        let f: usize = k.label[1..].parse().unwrap_or(0);
-                        let v = if f == five + 1 { 0.35 + 0.65 * within } else if f <= five { 1.0 } else { 0.03 };
-                        out[i] = add(bg, c1, v);
-                    } else if k.vk == 0x20 {
-                        out[i] = add(bg, [1.0, 1.0, 1.0], tick * tick * 0.6);
+                    if row > 4 {
+                        continue;
+                    }
+                    let lit = match col {
+                        0 => (hour >= 10).then_some(c0),
+                        2..=4 => digit(hour % 10, col - 2, row).then_some(c0),
+                        5 => (blink && (row == 1 || row == 3)).then_some([1.0, 1.0, 1.0]),
+                        6..=8 => digit(minute / 10, col - 6, row).then_some(c1),
+                        10..=12 => digit(minute % 10, col - 10, row).then_some(c1),
+                        _ => None,
+                    };
+                    if let Some(c) = lit {
+                        out[i] = add(bg, c, 1.0);
                     }
                 }
             }
